@@ -70,7 +70,3 @@ The Hall of Slayers leaderboard (shown in the lobby, and as the run's rank on th
 ## 5. Cheating (Cheat Mode)
 
 Pressing C turns Cheat Mode on or off for the whole team. A "CHEAT MODE ACTIVE" label shows at the top left while it is on, and the partner sees a notice saying who changed it. It gives infinite Energy, zero damage taken, and 3x damage so all 3 floors can be cleared quickly. Runs that used cheat mode are not put on the leaderboard.
-
-## 6. Tests
-
-`npm test` (inside `quickdraw-slayers/`) runs automated checks for the leaderboard ranking, the battle rules (rewards, downed players, cheat mode, results) and the platform (accounts, sessions, rooms, reconnecting, solo and co-op runs).

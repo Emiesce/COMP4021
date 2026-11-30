@@ -2,7 +2,7 @@
 //   - init() creates the data folder and users.json if they are missing or empty
 //   - writes are atomic: the new content goes to a temporary file which is then renamed over the
 //     real file, so a crash in the middle of a write can never leave a half-written users.json
-// The folder can be changed with the DATA_DIR environment variable (the tests use this).
+// The folder can be changed with the DATA_DIR environment variable.
 const fs = require("fs");
 const path = require("path");
 

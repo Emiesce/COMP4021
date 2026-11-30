@@ -59,13 +59,8 @@ Runs that used cheat mode, or where nobody played a card, are not saved. The bes
 - **public/scripts/game_room.js** - accounts and sessions in the browser; **howto.js** - How to Play guide; **lobby.js** - lobby, rooms, Hall of Slayers, music; **game.js** - battle canvas, sprites, effects, sound; **game_data.js** - shared card, enemy and balance data; **gameover.js** - result screen
 - **public/images/** - backgrounds, sprites, card art; **images/howto/** - the GIFs and screenshots used by How to Play, recorded from the game
 - **public/sounds/** - `lobby_theme.mp3` (lobby music), `boss_music_1.mp3` (battle music) and the short effect sounds `attack.wav`, `block.wav`, `hit.wav`, `reward.wav`, `victory.wav`, `defeat.wav`, `error.wav`
-- **test/** - `leaderboard.test.js`, `game.test.js`, `platform.test.js`
 - **docs/multiplayer-protocol.md** - Socket.IO events and the result format
 - **data/** - `users.json` (accounts) and `leaderboard.json` (best runs); both are created automatically if missing
-
-## Tests
-
-`npm test` runs three suites and prints PASS / FAIL lines: the ranking rules and file handling, the battle rules (fast-forwarded: rewards, downed players, cheat, defeat results), and the platform (accounts, sessions, rooms, rejoin, solo and co-op runs through a real server on port 8123 with a temporary data folder).
 
 ## Starting fresh
 

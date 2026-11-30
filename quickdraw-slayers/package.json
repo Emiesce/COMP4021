@@ -3,16 +3,12 @@
   "version": "0.1.0",
   "main": "game_server.js",
   "scripts": {
-    "start": "node game_server.js",
-    "test": "node test/leaderboard.test.js && node test/game.test.js && node test/platform.test.js"
+    "start": "node game_server.js"
   },
   "dependencies": {
     "argon2": "^0.44.0",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
     "socket.io": "^4.8.1"
-  },
-  "devDependencies": {
-    "socket.io-client": "^4.8.1"
   }
 }

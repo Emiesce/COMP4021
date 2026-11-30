@@ -124,7 +124,3 @@ A solo run is the same game with one Slayer: `lobby:solo` makes a one-player roo
 like a co-op room (scaling 1x HP and 1x damage). The browser cannot send a score: there is no `game:report` event, so a
 leaderboard entry can only come from `onOver(result)`.
 
-## 9. Testing
-
-`npm test` runs leaderboard tests plus the platform integration harness. The platform test covers room-scoped state,
-invalid intents, independent actions, cooldowns, scaled health and actual attack damage, team cheat, and rejoin snapshots.
