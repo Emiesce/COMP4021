@@ -37,6 +37,7 @@ const GameRoom = (function() {
         $(formSelector).find("button").prop("disabled", busy);
     };
 
+    // Switch between the Sign in and Register forms on the home page
     const showAuthTab = function(which) {
         const signin = which === "signin";
         $("#signin-form").prop("hidden", !signin);
@@ -116,6 +117,7 @@ const GameRoom = (function() {
         }
     };
 
+    // Wire up the home page: auth tabs, the register and sign-in forms (with validation and error messages), How to Play and sign out
     const init = function() {
         $("#start-signin-button").on("click", function() {
             showAuthTab("signin");

@@ -1,4 +1,4 @@
-// Browser side of the lobby / room screens (Lab 6's HandGame pattern).
+// Browser side of the lobby and room screens: the room list, ready buttons, countdown, Hall of Slayers and music.
 // Owns the single Socket.IO connection; Game (game.js) borrows it.
 //
 // Connection rules (the server enforces the other half, see server/lobby.js):
@@ -28,7 +28,9 @@ const Lobby = (function() {
         const VOLUME = 0.22;
         let audio = null, fade = null, wanted = false;
         const isMuted = () => SoundSetting.muted;
+        // Remember the mute choice (shared with the battle music through SoundSetting)
         const saveMuted = (m) => { SoundSetting.muted = m; };
+        // Slowly move the music volume to a target (fade in / out); done() runs at the end
         const fadeTo = (target, done) => {
             clearInterval(fade);
             fade = setInterval(() => {
@@ -37,6 +39,7 @@ const Lobby = (function() {
                 else audio.volume = Math.max(0, Math.min(1, audio.volume + Math.sign(diff) * 0.02));
             }, 60);
         };
+        // Start the lobby music; if the browser blocks autoplay, try again on the player's first click or key
         const begin = () => {
             if (!audio) { audio = new Audio("/sounds/lobby_theme.mp3"); audio.loop = true; audio.volume = 0; }
             const attempt = audio.play();
@@ -63,6 +66,7 @@ const Lobby = (function() {
     })();
 
     const views = ["#lobby-view", "#room-view", "#game-view"];
+    // Show one screen (lobby, room or game view) and hide the others; also switches the lobby music and refreshes the Hall of Slayers
     const show = (id) => {
         views.forEach(v => $(v).toggle(v === id));
         if (id !== "#game-view") GameOver.hide();                                      // never leave the result screen behind
@@ -77,6 +81,7 @@ const Lobby = (function() {
         return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
     };
 
+    // Draw the Hall of Slayers rows (rank, Slayers, mode, result, time, damage)
     const renderLeaderboard = (entries) => {
         const $list = $("#leaderboard-list").empty();
         $("#leaderboard-count").text(entries.length);
@@ -100,6 +105,7 @@ const Lobby = (function() {
         });
     };
 
+    // Ask the server for the current top runs and draw them
     const refreshLeaderboard = () => {
         if (!me) return;                                            // signed out: nothing to ask for
         fetch("/leaderboard")
@@ -121,6 +127,7 @@ const Lobby = (function() {
         unready: (n) => `${n} is not ready.`,
         countdown_cancelled: () => "Countdown cancelled."
     };
+    // Show a short message when the other player joins, leaves, is away or is back
     const showNotice = function(notice) {
         if (me && notice.username === me.username) return;         // only news about the other player
         const make = NOTICES[notice.type];
@@ -131,6 +138,7 @@ const Lobby = (function() {
         noticeTimer = setTimeout(() => $("#room-notice").text(""), NOTICE_MS);
     };
 
+    // Ask /validate every minute so the login session stays alive while the player is in the lobby or a game
     const startHeartbeat = function() {
         stopHeartbeat();
         heartbeat = setInterval(() => {
@@ -140,11 +148,13 @@ const Lobby = (function() {
                 .catch(() => {});                   // a network problem is handled by Socket.IO
         }, HEARTBEAT_MS);
     };
+    // Stop the session heartbeat
     const stopHeartbeat = function() {
         if (heartbeat) clearInterval(heartbeat);
         heartbeat = null;
     };
 
+    // Open the Socket.IO connection for a signed-in user and wire up every lobby, room and game event
     const connect = function(user) {
         if (socket) return;
         me = user;

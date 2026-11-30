@@ -1,3 +1,10 @@
+// QuickDraw Slayers - web server (start with: node game_server.js, then open http://localhost:8000).
+//
+// Express serves the files in public/ and the JSON routes for accounts (/register, /signin, /validate, /guide-complete,
+// /leaderboard, /signout). Sign-in is kept in an express-session cookie, and the same session is shared with Socket.IO,
+// so only signed-in players can use the real-time lobby and battles (server/lobby.js and server/game.js).
+// Passwords are stored as argon2 hashes in data/users.json.
+
 const express = require("express");
 
 // Additional packages for handling authentication

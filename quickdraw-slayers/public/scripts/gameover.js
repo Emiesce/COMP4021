@@ -16,11 +16,13 @@
 const GameOver = (function() {
     let open = false;
 
+    // Milliseconds -> "MM:SS"
     const formatTime = function(ms) {
         const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
         return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
     };
 
+    // Small helper: create an element with an optional class and text (text is never treated as HTML)
     const el = function(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
@@ -54,6 +56,7 @@ const GameOver = (function() {
         return table;
     };
 
+    // Draw the Victory / Defeat screen: title, reason, floors cleared, time and one stats column per player, with the Play again / Home buttons
     const show = function(result, actions) {
         const players = (result && Array.isArray(result.players) && result.players.length) ? result.players : [{ name: "Slayer" }];
         const won = !!(result && result.won);
@@ -95,6 +98,7 @@ const GameOver = (function() {
         open = true;
     };
 
+    // Fill in the leaderboard line once the server has saved the run (or say why the run is not ranked)
     const setRank = function(info) {
         const node = document.getElementById("go-rank");
         if (!node || !info) return;
@@ -110,6 +114,7 @@ const GameOver = (function() {
         node.classList.add("saved");
     };
 
+    // Close the screen
     const hide = function() {
         open = false;
         const overlay = document.getElementById("game-overlay");

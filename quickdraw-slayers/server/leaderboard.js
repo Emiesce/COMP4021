@@ -28,10 +28,12 @@ const MAX_FLOORS = 3;
 const MAX_TIME_MS = 10 * 60 * 1000;         // a run is 4 minutes; anything above 10 minutes is clamped
 const MAX_STAT = 1000000;
 
+// Round a number and keep it between 0 and max (anything that is not a number becomes 0)
 const clampInt = (value, max) => {
     const n = Number(value);
     return Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0;
 };
+// Remove control characters and spaces at the ends, cut to max characters, or use the fallback if nothing is left
 const cleanText = (value, max, fallback) => {
     const t = String(value == null ? "" : value).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
     return t || fallback;
@@ -73,6 +75,7 @@ function sanitize(result, now) {
     };
 }
 
+// Read the saved entries (an empty list if the file does not exist yet)
 function load() {
     const list = store.readJson(FILE, []);
     if (!Array.isArray(list)) throw new Error(`${FILE} must contain a JSON array`);
@@ -86,6 +89,7 @@ function unrankedReason(result, entry) {
     return null;
 }
 
+// Add a finished run: clean the result, skip it if it must not be ranked, otherwise insert it in rank order, keep the top MAX_ENTRIES and save. Returns { entry, rank, total } (rank is null when unranked).
 function record(result, now) {
     const entry = sanitize(result, now);
     if (!entry) return null;
@@ -100,6 +104,7 @@ function record(result, now) {
     return { entry, rank: index === -1 ? null : index + 1, total: kept.length, unranked: null };
 }
 
+// The best n entries (default 10, at most MAX_ENTRIES) with their rank number and total damage
 function top(n) {
     const count = Math.max(1, Math.min(MAX_ENTRIES, Number(n) || 10));
     return load().slice(0, count).map((entry, index) => ({ ...entry, rank: index + 1, damage: totalDamage(entry) }));

@@ -35,6 +35,7 @@ const HowTo = (function() {
     let current = 0;
     let steps = [];                 // the pages shown in the current mode, in order
 
+    // Show the screenshot / GIF of a page (data-shot) under its title; if the file is missing the page just shows its text
     const loadShot = function($step) {
         const file = $step.data("shot");
         if (!file) return;
@@ -65,6 +66,7 @@ const HowTo = (function() {
         });
     };
 
+    // Fill the Enemies tab from the game data
     const buildEnemies = function() {
         if (typeof Game === "undefined" || !Game.ENEMIES) return;
         const $grid = $(".help-enemies").empty();
@@ -89,6 +91,7 @@ const HowTo = (function() {
         { names: "Gina", won: false, floors: 2, time: "02:38", damage: 512 },
         { names: "Hugo & Iris", won: false, floors: 1, time: "01:36", damage: 258 }
     ];
+    // Draw the example Hall of Slayers (solo and team runs) from SAMPLE_RUNS
     const buildLeaderboardExample = function() {
         const $box = $("#help-leaderboard").empty();
         $("<div class='lb-row lb-head'>").append(
@@ -146,6 +149,7 @@ const HowTo = (function() {
         showStep(0);
     };
 
+    // Close the guide and run the callback that was waiting for it (for example: continue to sign-in)
     const close = function() {
         $("#howto-page").hide();
         $("#help-button").show();
@@ -161,6 +165,7 @@ const HowTo = (function() {
         $("#help-button").show();
     };
 
+    // Wire up the guide: images, tabs, the example leaderboard, and the next / back / close buttons
     const init = function() {
         $(".howto-step").each(function() { loadShot($(this)); });
         buildCards();

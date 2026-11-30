@@ -34,6 +34,7 @@ const Game = (function() {
     const easeOut = t => 1 - Math.pow(1 - t, 3);
     const cardById = new Map(CARD_POOL.map(card => [card.id, card]));
 
+    // Milliseconds -> "MM:SS" (rounded up, never negative) for the master timer
     function formatTime(milliseconds) {
         const total = Math.max(0, Math.ceil(milliseconds / 1000));
         const minutes = Math.floor(total / 60);
@@ -41,11 +42,13 @@ const Game = (function() {
         return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
     }
 
+    // A player's display name from the room info, trimmed to 24 characters, or the seat's default name
     function safePlayerName(roomPlayers, index) {
         const value = roomPlayers && roomPlayers[index] && roomPlayers[index].name;
         return typeof value === "string" && value.trim() ? value.slice(0, 24) : PLAYER_LAYOUT[index].fallbackName;
     }
 
+    // Switch a character to another animation and restart it from its first frame
     function setAnimation(entity, name) {
         entity.animation = { name, startedAt: performance.now() };
     }
@@ -167,6 +170,7 @@ const Game = (function() {
         }
     };
 
+    // Load an image; resolves with null instead of failing so a missing file cannot stop the game
     function loadImage(source) {
         return new Promise(resolve => {
             const image = new Image();
@@ -176,6 +180,7 @@ const Game = (function() {
         });
     }
 
+    // Load the battle background, the sprite sheets and sprites.json (frame counts and timings of each animation)
     async function loadAssets() {
         const [background, metadata] = await Promise.all([
             loadImage("/images/backgrounds/bg_battle.jpg"),
@@ -189,6 +194,7 @@ const Game = (function() {
         keys.forEach((key, index) => { assets.sprites[key] = images[index]; });
     }
 
+    // Show the current enemy's name, variant (I / II / III) and floor number in the top bar
     function updateNames() {
         if (!state.enemy) return;
         byId("enemy-name").textContent = state.enemy.name;
@@ -196,6 +202,7 @@ const Game = (function() {
         byId("floor-number").textContent = String(state.floor);
     }
 
+    // Build one card button for a hand slot (art, cost, name, text, key hint). Clicking it asks the server to play it.
     function makeCardButton(player, card, cardIndex, entering) {
         const button = document.createElement("button");
         button.type = "button";
@@ -229,6 +236,7 @@ const Game = (function() {
         return button;
     }
 
+    // Rebuild every player's hand from the latest server state
     function renderHands() {
         if (!state) return;
         state.players.forEach(player => {
@@ -239,6 +247,7 @@ const Game = (function() {
         updateCardAvailability();
     }
 
+    // Grey out cards that are on cooldown or too expensive, and lock the hand of a downed player
     function updateCardAvailability() {
         if (!state) return;
         state.players.forEach(player => {
@@ -257,6 +266,7 @@ const Game = (function() {
         });
     }
 
+    // Show status chips (Shield, Boost, Vulnerable...) next to a HUD; rebuilt only when the set of chips changes
     function renderStatusStrip(host, statuses) {
         const signature = statuses.map(status => status.key).join("|");
         if (host.dataset.signature !== signature) {
@@ -277,6 +287,7 @@ const Game = (function() {
         });
     }
 
+    // Update every bar and number: HP, Shield, Energy, enemy HP, attack timer and the master timer
     function paintMeters() {
         if (!state) return;
         state.players.forEach(player => {
@@ -367,6 +378,7 @@ const Game = (function() {
         updateCardAvailability();
     }
 
+    // Add a line to the battle log
     function feed(message) {
         const host = byId("battle-feed");
         if (!host || !message) return;
@@ -379,6 +391,7 @@ const Game = (function() {
     }
 
     let calloutTimer = null;
+    // Flash a big message in the middle of the screen (combo, floor cleared...)
     function callout(message) {
         const element = byId("combo-callout");
         clearTimeout(calloutTimer);
@@ -389,6 +402,7 @@ const Game = (function() {
         calloutTimer = setTimeout(() => element.classList.remove("show"), 1400);
     }
 
+    // Restart a short CSS animation (hit / heal / block) on a player's HUD
     function hudPulse(playerIndex, className) {
         const element = byId(`player-hud-${playerIndex}`);
         if (!element) return;
@@ -398,6 +412,7 @@ const Game = (function() {
         setTimeout(() => element.classList.remove(className), 380);
     }
 
+    // Spawn floating text (damage numbers) on the canvas
     function addFloating(x, y, text, color, size) {
         state.floating.push({
             x, y, text: String(text), color, size: size || 18,
@@ -405,6 +420,7 @@ const Game = (function() {
         });
     }
 
+    // Spawn a burst of coloured particles
     function burst(x, y, color, count) {
         for (let index = 0; index < count; index++) {
             const angle = Math.random() * Math.PI * 2;
@@ -416,6 +432,7 @@ const Game = (function() {
         }
     }
 
+    // Fly a projectile from one point to another; onHit() runs when it lands (used for the enemy's hurt animation)
     function addProjectile(from, to, options) {
         state.projectiles.push({
             from: { ...from }, to: { ...to }, age: 0, duration: options.duration || 560,
@@ -424,6 +441,7 @@ const Game = (function() {
         });
     }
 
+    // The point on a player's character where enemy attacks and effects land
     function enemyTarget(player) {
         return {
             x: player.x + 60 * player.scale / 0.7,
@@ -431,6 +449,7 @@ const Game = (function() {
         };
     }
 
+    // Ember effect on a card button when it is played
     function burnCard(button, color) {
         if (!button) return;
         button.style.setProperty("--burn-color", color);
@@ -469,6 +488,7 @@ const Game = (function() {
         }
     }
 
+    // Send my reward choice (card / buff / heal) to the server; the server applies it
     function chooseReward(playerIndex, choice) {
         if (!state || state.status !== "reward") return;
         const player = state.players[playerIndex];
@@ -483,6 +503,7 @@ const Game = (function() {
         Audio.play("reward");
     }
 
+    // Draw an image to fill the whole canvas (cropped, not stretched); a gradient is used if the image is missing
     function drawCover(image) {
         if (!image) {
             const gradient = context.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
@@ -509,6 +530,7 @@ const Game = (function() {
         }
     }
 
+    // Draw the battle background with a dark tint and slow floating dust
     function drawBackdrop(now) {
         drawCover(assets.backgrounds);
         context.fillStyle = "rgba(16, 12, 29, 0.28)";
@@ -531,6 +553,7 @@ const Game = (function() {
         context.fillRect(0, 365, WORLD_WIDTH, WORLD_HEIGHT - 365);
     }
 
+    // Pick the sprite-sheet frame to draw for an animation at this moment (falls back to idle)
     function spriteFrame(key, animation, now) {
         const metadata = assets.metadata && assets.metadata[key];
         const sprite = assets.sprites[key];
@@ -544,6 +567,7 @@ const Game = (function() {
         return { sprite, frame, sequence };
     }
 
+    // Oval shadow under a character
     function drawGroundShadow(entity, width, height) {
         const centerX = entity.x + width * 0.53;    // adjust where the shadow sits (horizontal)
         const centerY = entity.y + height * 0.98;   // vertical
@@ -562,6 +586,7 @@ const Game = (function() {
         context.restore();
     }
 
+    // Draw a player or the enemy with its animation, HP flash and defeated state; finished one-shot animations go back to idle
     function drawEntity(entity, key, now, width) {
         const metadata = assets.metadata && assets.metadata[key];
         const sequence = metadata && metadata.sequences[entity.animation.name];
@@ -596,6 +621,7 @@ const Game = (function() {
         context.restore();
     }
 
+    // Draw projectiles, shield bubbles and floating text
     function drawEffects(now) {
         state.projectiles.forEach(projectile => {
             const progress = clamp(projectile.age / projectile.duration, 0, 1);
@@ -672,6 +698,7 @@ const Game = (function() {
         });
     }
 
+    // Draw the particles
     function drawParticles() {
         state.particles.forEach(particle => {
             context.save();
@@ -696,11 +723,13 @@ const Game = (function() {
         });
     }
 
+    // Map a seat number from the server to the character shown on this screen
     function displayPlayerForServerIndex(serverIndex) {
         if (!state) return null;
         return state.players.find(player => player.serverIndex === serverIndex) || null;
     }
 
+    // Show the reward choices between floors, with the partner's choice and the countdown
     function showNetworkReward() {
         if (!state || state.status !== "reward" || typeof GameOver === "undefined" || GameOver.isOpen()) return;
         const overlay = byId("game-overlay");
@@ -763,6 +792,7 @@ const Game = (function() {
         }
     }
 
+    // Apply a snapshot from the server: copies HP, Energy, hands, timers and status into the local state (the local player is always first) and opens or closes the reward / game over screens
     function applyServerState(snapshot) {
         if (!state || !snapshot || !Array.isArray(snapshot.players)) return;
         const previous = new Map(state.players.map(player => [player.username, player]));
@@ -870,6 +900,7 @@ const Game = (function() {
         }
     }
 
+    // React to a one-off cue from the server (card played, enemy attack, floor cleared...) with animations, projectiles and numbers
     function handleNetworkEffect(effect) {
         if (!state || !effect) return;
         const player = displayPlayerForServerIndex(effect.player != null ? effect.player : effect.target);
@@ -941,6 +972,7 @@ const Game = (function() {
         }
     }
 
+    // Listen to the game events of the lobby's socket (removing the listeners of an older socket first)
     function bindNetworkListeners(roomSocket) {
         if (!roomSocket) return;
         if (networkSocket && networkSocket !== roomSocket) {
@@ -955,6 +987,7 @@ const Game = (function() {
         networkSocket.on("game:cheat", handleNetworkCheat);
     }
 
+    // The server turned team cheat mode on or off: show it in the log and the HUD
     function handleNetworkCheat(info) {
         if (!state || !info) return;
         state.cheat = info.on === true;
@@ -962,6 +995,7 @@ const Game = (function() {
         paintMeters();
     }
 
+    // Draw one canvas frame: background, enemy, players, then effects and particles
     function draw(now) {
         if (!state || !context) return;
         context.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
@@ -979,6 +1013,7 @@ const Game = (function() {
         context.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     }
 
+    // Advance projectiles, floating text and particles by delta ms; a projectile that lands calls its onHit
     function updateEffects(delta) {
         state.projectiles.forEach(projectile => { projectile.age += delta; });
         [...state.projectiles].forEach(projectile => {
@@ -1002,6 +1037,7 @@ const Game = (function() {
         state.floating = state.floating.filter(number => number.age < number.duration);
     }
 
+    // Animation loop (requestAnimationFrame): moves the local timers smoothly between snapshots, then updates and draws
     function loop(now) {
         if (!state) return;
         const rawDelta = Math.max(0, now - state.lastTick);
@@ -1029,11 +1065,13 @@ const Game = (function() {
         animationFrame = requestAnimationFrame(loop);
     }
 
+    // Ask the server to switch team cheat mode (the server decides; everyone gets the result)
     function toggleCheat() {
         if (!state || state.status === "over") return;
         if (socket && socket.connected) socket.emit("game:cheat", { on: !state.cheat });
     }
 
+    // Keyboard: 1-4 play the card in that slot, C toggles cheat mode (held keys are ignored)
     function handleKeydown(event) {
         if (!state || event.repeat) return;
         if (event.key.toLowerCase() === "c") {
@@ -1048,6 +1086,7 @@ const Game = (function() {
         }
     }
 
+    // Attach the keyboard, sound button and audio-unlock listeners once
     function bindListeners() {
         if (listenersBound) return;
         window.addEventListener("keydown", handleKeydown);
@@ -1057,6 +1096,7 @@ const Game = (function() {
         listenersBound = true;
     }
 
+    // Start showing a battle: roomSocket is the lobby's socket, startInfo the room's players, currentUser the signed-in account
     function start(roomSocket, startInfo, currentUser) {
         stop();
         socket = roomSocket || null;
@@ -1116,6 +1156,7 @@ const Game = (function() {
         animationFrame = requestAnimationFrame(loop);
     }
 
+    // Stop the loop and clear everything so the next battle starts clean
     function stop() {
         if (typeof GameOver !== "undefined") GameOver.hide();
         if (animationFrame) cancelAnimationFrame(animationFrame);

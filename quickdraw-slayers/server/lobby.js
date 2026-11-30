@@ -1,4 +1,4 @@
-// Lobby, rooms and pairing (the Lab 6 join / ready / start flow, but PER ROOM).
+// Lobby, rooms and pairing: players join a room, press Ready, and a countdown starts the game (one game per room).
 //
 // Rule for the whole project: there is NO global "players" object.
 // Everything lives inside a room object, and every message is sent with
@@ -64,6 +64,7 @@ module.exports = function(io) {
     const notify = (room, type, player) =>
         io.to(room.id).emit("room:notice", { type, username: player ? player.username : null, name: player ? player.name : null });
 
+    // Make a new room with its creator as the first player
     const createRoom = (user, name) => {
         roomCounter++;
         const room = {
@@ -88,6 +89,7 @@ module.exports = function(io) {
         return null;
     };
 
+    // Put a socket into a room (as the next player) and tell everyone in it
     const joinRoom = (socket, room) => {
         const user = socket.data.user;
         socket.leave("lobby");
@@ -136,6 +138,7 @@ module.exports = function(io) {
         }
     };
 
+    // Start the battle for a room: tell the browsers, create the game and, when it ends, save the result and send everyone back to the room
     const startGame = (room) => {
         room.status = "playing";
         room.resultSaved = false;
@@ -159,6 +162,7 @@ module.exports = function(io) {
         players: room.players.map(p => ({ username: p.username, name: p.name }))
     });
 
+    // Everybody is ready: count down 3-2-1 (cancelled if someone un-readies or leaves), then start the game
     const startCountdown = (room) => {
         cancelCountdown(room, false);
         room.status = "countdown";

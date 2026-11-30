@@ -1,3 +1,13 @@
+// Server-side battle for ONE room (solo = 1 player, co-op = 2). The server owns every rule: hands and decks, Energy,
+// HP and Shield, the enemy's attack timer, rewards, the master timer and the final result. Browsers only send intents
+// (play a slot, pick a reward, toggle cheat) and draw the "game:state" snapshots and "game:effect" cues they get back,
+// so a browser can never change a score or a result.
+//
+// The numbers (card values, enemy HP, timers) live in public/scripts/game_data.js, which the browser also loads.
+//
+// Life of a game: create() -> start() -> per floor: active -> transition -> reward -> next floor (3 floors)
+// -> finish() -> onOver(result).
+
 const {
     MASTER_TIME_MS,
     ENERGY_INTERVAL_MS,
@@ -13,9 +23,12 @@ const {
     ENEMIES
 } = require("../public/scripts/game_data");
 
+// The only reward choices a browser may send
 const VALID_REWARDS = new Set(["card", "buff", "heal"]);
+// Short pause after an enemy dies, so its defeat animation can play before the reward screen
 const FLOOR_TRANSITION_MS = 700;
 
+// Fisher-Yates shuffle: returns a new shuffled array and leaves the input unchanged
 const shuffle = (items) => {
     const values = [...items];
     for (let index = values.length - 1; index > 0; index--) {
@@ -25,29 +38,42 @@ const shuffle = (items) => {
     return values;
 };
 
+// Creates the game for one room. io is the Socket.IO server, room is the lobby room ({ id, players: [...] }) and
+// onOver(result) is called exactly once when the run ends (with no result if the run was aborted).
+// Returns the functions the lobby uses: start, play, chooseReward, setCheat, playerLeft, playerRejoined, stop, snapshot.
 function create(io, room, onOver) {
     let timer = null;
     let state = null;
     let lastTick = 0;
     let finished = false;
+    // A player plays the card in a slot; returns true if it was played. Everything is checked here because the browser
+    // cannot be trusted: a valid slot, the player is alive and connected, the slot is not on cooldown and there is enough Energy
+    // (unless cheat mode is on).
     const playerCount = room.players.length;
 
+    // Send an event to every socket in this room
     const emitRoom = (event, payload) => io.to(room.id).emit(event, payload);
+    // A one-off cue for the browsers to animate (card played, enemy attack, floor cleared...)
     const emitEffect = (effect) => emitRoom("game:effect", effect);
+    // Find the game player that belongs to a socket (nothing before the game has started)
     const playerForSocket = (socketId) => state && state.players.find(player => player.socketId === socketId);
 
+    // The lobby's record of the same person; it knows whether their connection is away (see lobby.js)
     const roomPlayer = (player) =>
         room.players.find(candidate => candidate.username === player.username);
 
+    // A fresh shuffled deck: DECK_COPIES copies of every card in the pool
     const buildDeck = () => shuffle(CARD_POOL.flatMap(card =>
         Array.from({ length: DECK_COPIES }, () => ({ ...card }))
     ));
 
+    // Take the first card that matches the test out of the deck (or the top card if none match)
     const drawCategory = (player, predicate) => {
         const index = player.deck.findIndex(predicate);
         return player.deck.splice(index >= 0 ? index : 0, 1)[0];
     };
 
+    // New deck and a starting hand of 4: one Attack, one Block, one Utility and one random card
     const makeHand = (player) => {
         player.deck = buildDeck();
         player.hand = [
@@ -58,12 +84,14 @@ function create(io, room, onOver) {
         ];
     };
 
+    // After a card is played, draw the next card into the same slot (the deck is refilled when it runs out)
     const replaceCard = (player, slot) => {
         if (player.deck.length === 0) player.deck = buildDeck();
         player.hand[slot] = player.deck.shift();
         if (!player.hand[slot]) player.hand[slot] = { ...CARD_POOL[0] };
     };
 
+    // Build one player's state from the room's player record (index = seat, 0 is the room creator)
     const makePlayer = (source, index) => {
         const player = {
             socketId: source.socketId,
@@ -88,12 +116,15 @@ function create(io, room, onOver) {
         return player;
     };
 
+    // Co-op balance: each extra player adds 80% enemy HP and 25% enemy damage (solo is 1x)
     const scaling = () => ({
         playerCount,
         health: 1 + Math.max(0, playerCount - 1) * PLAYER_SCALING.healthPerExtra,
         damage: 1 + Math.max(0, playerCount - 1) * PLAYER_SCALING.damagePerExtra
     });
 
+    // Start the enemy of the current floor (HP and attack speed depend on the floor and on the number of players)
+    // and give every player a full Energy bar. A downed player comes back with half HP.
     const spawnEnemy = () => {
         const template = state.enemyOrder[state.floor - 1];
         const scale = scaling();
@@ -126,6 +157,7 @@ function create(io, room, onOver) {
         });
     };
 
+    // The view of the game that is sent to the browsers: only what they need to draw, never the decks
     const snapshot = () => {
         if (!state) return null;
         const now = Date.now();
@@ -173,6 +205,7 @@ function create(io, room, onOver) {
         };
     };
 
+    // Send a snapshot to one socket (target) or to the whole room
     const sendState = (target) => {
         const payload = snapshot();
         if (!payload) return;
@@ -180,6 +213,7 @@ function create(io, room, onOver) {
         else emitRoom("game:state", payload);
     };
 
+    // End the run with a result: won or lost, the reason, floors cleared, time and each player's statistics. Runs once.
     const finish = (won, reason) => {
         if (finished || !state) return;
         finished = true;
@@ -207,6 +241,7 @@ function create(io, room, onOver) {
         if (onOver) onOver(result);
     };
 
+    // End without a result (a player left in the middle of the run); the lobby then just closes the game
     const endAborted = () => {
         if (finished) return;
         finished = true;
@@ -216,6 +251,7 @@ function create(io, room, onOver) {
         if (onOver) onOver();
     };
 
+    // Refill Energy over time: +1 every ENERGY_INTERVAL_MS, but not for downed or disconnected players
     const updateEnergy = (delta) => {
         state.players.forEach(player => {
             const member = roomPlayer(player);
@@ -233,6 +269,7 @@ function create(io, room, onOver) {
         });
     };
 
+    // The run is lost when every player is down
     const checkDefeat = () => {
         if (state.players.every(player => player.hp <= 0)) {
             finish(false, playerCount > 1 ? "Both Slayers fell." : "Your Slayer fell.");
@@ -241,6 +278,7 @@ function create(io, room, onOver) {
         return false;
     };
 
+    // Who the enemy may attack: living players, and among them those who are still connected
     const availableAttackTargets = () => {
         const living = state.players.filter(player => player.hp > 0);
         const connected = living.filter(player => {
@@ -250,6 +288,7 @@ function create(io, room, onOver) {
         return connected.length ? connected : living;
     };
 
+    // Apply an enemy hit: Shield absorbs first, then HP. Cheat mode makes the whole team immune.
     const damagePlayer = (target, incoming) => {
         if (state.status !== "active" || target.hp <= 0) return;
         if (state.cheat) {
@@ -273,6 +312,8 @@ function create(io, room, onOver) {
         checkDefeat();
     };
 
+    // The enemy attacks one player; with two players the attacks take turns. Damage is the enemy's base damage plus 7 per
+    // floor, reduced by Group Project (weaken), scaled for co-op and then adjusted by each enemy's own multiplier.
     const attack = () => {
         const targets = availableAttackTargets();
         if (!targets.length) {
@@ -299,6 +340,7 @@ function create(io, room, onOver) {
         damagePlayer(target, incoming);
     };
 
+    // Open the reward screen after floor 1 or 2 (the master timer does not run while it is open)
     const beginReward = () => {
         if (finished || state.floor >= 3) return;
         state.status = "reward";
@@ -307,6 +349,7 @@ function create(io, room, onOver) {
         sendState();
     };
 
+    // The enemy is dead: count the floor and start the short transition
     const clearFloor = () => {
         if (state.status !== "active" || state.enemy.hp > 0) return;
         state.floorsCleared++;
@@ -316,6 +359,7 @@ function create(io, room, onOver) {
         sendState();
     };
 
+    // Leave the reward screen and start the next floor
     const nextFloor = () => {
         if (state.status !== "reward" || finished) return;
         state.floor++;
@@ -327,6 +371,8 @@ function create(io, room, onOver) {
         sendState();
     };
 
+    // One tick of the game loop (every STATE_RATE_MS). While a floor is active it runs the master timer, Energy and the
+    // enemy's attack timer; otherwise it moves transition -> reward -> next floor (or the win after floor 3).
     const advance = (now) => {
         const delta = Math.max(0, now - lastTick);
         lastTick = now;
@@ -371,6 +417,8 @@ function create(io, room, onOver) {
         player.lockedUntil[slot] = now + CARD_SLOT_COOLDOWN_MS;
         if (!state.cheat) player.energy -= card.cost;
         player.stats.cards++;
+        // Effect of the card. Damage = card value x damage boost x vulnerable (1.45) x cheat (3) x setup combo (1.25 when an
+        // Attack follows Group Project or Bell Curve within 2.2 s).
         let amount = 0;
         let combo = false;
         if (card.action === "damage") {
@@ -419,6 +467,8 @@ function create(io, room, onOver) {
         return true;
     };
 
+    // A player picks a reward: card (replace the cheapest card with one that costs 2 or more), buff (+12% damage, +10 max HP)
+    // or heal (+40 HP). Each player can choose once per floor.
     const chooseReward = (socketId, payload) => {
         if (!state || finished || state.status !== "reward") return false;
         if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
@@ -449,6 +499,7 @@ function create(io, room, onOver) {
         return true;
     };
 
+    // Turn cheat mode on or off for the whole team. Once it has been on, the run is marked cheatUsed and is not ranked.
     const setCheat = (socketId, payload) => {
         if (!state || finished || !payload || typeof payload !== "object") return false;
         if (typeof payload.on !== "boolean") return false;
@@ -461,7 +512,9 @@ function create(io, room, onOver) {
         return true;
     };
 
+    // What the lobby uses to control the game
     return {
+        // Begin the run: first floor, shuffled enemy order and a timer that ticks the game
         start() {
             if (state || finished) return;
             state = {
@@ -493,9 +546,11 @@ function create(io, room, onOver) {
         play,
         chooseReward,
         setCheat,
+        // A player left for good, so the run ends
         playerLeft() {
             endAborted();
         },
+        // A player came back on a new socket: hand over their seat and send them the current state
         playerRejoined(oldSocketId, newSocketId) {
             if (!state || finished) return;
             const player = playerForSocket(oldSocketId);
@@ -504,6 +559,7 @@ function create(io, room, onOver) {
             const socket = io.sockets.sockets.get(newSocketId);
             if (socket) sendState(socket);
         },
+        // Stop the timer without a result (the room was closed)
         stop() {
             if (timer) clearInterval(timer);
             timer = null;
@@ -513,6 +569,7 @@ function create(io, room, onOver) {
     };
 }
 
+// create() builds a game; scalingForPlayerCount gives the co-op multipliers for a number of players
 module.exports = { create, scalingForPlayerCount: (count) => ({
     playerCount: count,
     health: 1 + Math.max(0, count - 1) * PLAYER_SCALING.healthPerExtra,

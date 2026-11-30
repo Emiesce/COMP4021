@@ -1,3 +1,7 @@
+// Game data shared by the server (server/game.js, which require()s this file) and the browser (loaded by a script tag):
+// timers, balance numbers, the card pool and the three enemies. One copy means both sides always agree.
+// In the browser the data is available as QuickdrawGameData.
+
 (function(root, factory) {
     const data = factory();
     if (typeof module === "object" && module.exports) module.exports = data;

@@ -6,6 +6,7 @@
 function createLimiter({ max, windowMs, lockMs }) {
     const entries = new Map();      // key -> { fails: [timestamps], lockedUntil }
 
+    // Is this key locked right now? Returns { blocked, retryAfter }
     const check = function(key) {
         const entry = entries.get(key);
         const now = Date.now();
@@ -15,6 +16,7 @@ function createLimiter({ max, windowMs, lockMs }) {
         return { blocked: false, retryAfter: 0 };
     };
 
+    // Record one failed attempt; lock the key when there have been too many within the window
     const fail = function(key) {
         const now = Date.now();
         const entry = entries.get(key) || { fails: [], lockedUntil: 0 };
@@ -27,6 +29,7 @@ function createLimiter({ max, windowMs, lockMs }) {
         entries.set(key, entry);
     };
 
+    // Forget a key (after a successful sign-in)
     const reset = function(key) {
         entries.delete(key);
     };

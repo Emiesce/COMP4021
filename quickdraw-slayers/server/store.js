@@ -36,6 +36,7 @@ function init() {
     if (readJson(USERS_FILE, null) === null) writeJson(USERS_FILE, {});
 }
 
+// Read data/users.json (an object: username -> account); a damaged file is reported as an error instead of being overwritten
 function loadUsers() {
     const users = readJson(USERS_FILE, {});
     if (users === null || typeof users !== "object" || Array.isArray(users)) {
@@ -44,6 +45,7 @@ function loadUsers() {
     return users;
 }
 
+// Write the accounts back to data/users.json
 function saveUsers(users) {
     writeJson(USERS_FILE, users);
 }
